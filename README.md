@@ -1,5 +1,9 @@
 # leetcode-mistakes
 
+**[▶ 算法速查图解（3D 动画）](https://pengyuchen01.github.io/leetcode-mistakes/)**：16 种算法和 7 种数据结构，一步一步看怎么动、为什么是 O(1) 或 O(n)。
+
+[文字版速查](ALGORITHMS.md) · [刷题计划](PLAN.md)
+
 刷题错题本：每次做错就记一行，定期回看「错误类型」一列找规律。
 
 | 日期 | 题号 | 错在哪 | 错误类型 |
