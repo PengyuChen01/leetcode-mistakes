@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>算法速查图解</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: 一张坐标纸工作台。上方选算法，中间 3D 舞台 + 步进控制，下方左口诀右代码。 */
+:root {
+  --bg: #EDF1F5; --surface: #FFFFFF; --fg: #15263D; --muted: #5F7187; --line: #CED8E3;
+  --accent: #2F5BEA; --good: #1E9E6A; --bad: #D64550; --p1: #C97800; --p2: #B0389A;
+  --box: #FFFFFF; --box-dim: #DCE3EB; --edge: #9FB0C3; --on-fill: #FFFFFF;
+  --display: "Space Grotesk", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --body: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0E1622; --surface: #172231; --fg: #E4EBF3; --muted: #8C9DB2; --line: #26364A;
+  --accent: #7393FF; --good: #3CC48D; --bad: #F0707A; --p1: #F2B13C; --p2: #E57FD0;
+  --box: #2A3C55; --box-dim: #1B2838; --edge: #4A5F7A; --on-fill: #0E1622; color-scheme: dark } }
+
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.6;
+  padding: 28px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); }
+.wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--display); font-size: 1.7rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+.lede { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+
+.picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; font-size: 13px; color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; }
+.chip b { font-family: var(--mono); font-weight: 400; font-size: 11px; color: var(--muted); }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
+.chip[aria-pressed="true"] b { color: var(--on-fill); opacity: .75; }
+button:focus-visible, input:focus-visible, .stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.player { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }
+.head h2 { font-family: var(--display); font-size: 1.15rem; margin: 0; }
+.head span { font-size: 13px; color: var(--muted); min-width: 0; }
+.stage { position: relative; aspect-ratio: 16 / 8; max-width: 100%;
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 28px 28px; background-position: center; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage .fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); background: var(--surface); }
+.note { padding: 12px 18px; border-top: 1px solid var(--line); min-height: 3.2em; font-size: 15px; display: flex; gap: 12px; align-items: baseline; }
+.note .n { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note p { margin: 0; min-width: 0; }
+.ctrl { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 18px 14px; }
+.ctrl button { font: inherit; font-size: 13px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.ctrl button:hover { border-color: var(--accent); }
+.ctrl button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-fill); min-width: 5.5em; }
+.ctrl button:disabled { opacity: .45; cursor: default; }
+.ctrl input[type=range] { flex: 1 1 160px; min-width: 0; accent-color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 18px 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+.info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.info > div { min-width: 0; }
+.info h3 { font-family: var(--display); font-size: 12px; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; font-weight: 500; }
+.one { font-size: 1.05rem; line-height: 1.65; margin: 0 0 18px; max-width: 34em; }
+.sig { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 0; list-style: none; }
+.sig li { font-family: var(--mono); font-size: 12px; border: 1px dashed var(--edge); border-radius: 6px; padding: 2px 8px; }
+.trap { margin: 0; color: var(--fg); border-left: 3px solid var(--bad); padding-left: 12px; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto;
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.65; }
+@media (max-width: 720px) { .info { grid-template-columns: minmax(0, 1fr); } .stage { aspect-ratio: 4 / 3.4; } h1 { font-size: 1.4rem; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>算法速查图解</h1>
+    <p class="lede">每个算法一个小例子，一步一步看谁在动、什么时候动。选一个算法，按「下一步」或方向键。</p>
+  </header>
+
+  <nav class="picker" id="picker" aria-label="选择算法"></nav>
+
+  <section class="player" id="player">
+    <div class="head"><h2 id="name"></h2><span id="prob"></span></div>
+    <div class="stage" id="stage" tabindex="0" aria-label="算法动画舞台，左右方向键切换步骤"><canvas id="cv"></canvas></div>
+    <div class="note" aria-live="polite"><span class="n" id="count"></span><p id="note"></p></div>
+    <div class="ctrl">
+      <button id="prev" type="button">‹ 上一步</button>
+      <button id="play" type="button" class="primary">▶ 播放</button>
+      <button id="next" type="button">下一步 ›</button>
+      <input id="scrub" type="range" min="0" max="1" value="0" step="1" aria-label="步骤">
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>正在看</span>
+      <span><i style="background:var(--good)"></i>已确定 / 保留</span>
+      <span><i style="background:var(--bad)"></i>不合法 / 丢弃</span>
+      <span><i style="background:var(--box-dim)"></i>已排除</span>
+    </div>
+  </section>
+
+  <section class="info">
+    <div>
+      <h3>一句话</h3>
+      <p class="one" id="one"></p>
+      <h3>信号词</h3>
+      <ul class="sig" id="sig"></ul>
+      <h3>易错点</h3>
+      <p class="trap" id="trap"></p>
+    </div>
+    <div>
+      <h3>模板</h3>
+      <pre><code id="code"></code></pre>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ---------- 帧生成器：每个算法真实跑一遍，记录每一步的画面 ---------- */
+const B = (id, x, y, t, s = 'idle', w) => ({ id, x, y, t: String(t), s, w });
+const T = (id, x, y, t, al) => ({ id, x, y, t: String(t), s: 'text', al });
+const P = (label, x, y, c, row = 0) => ({ id: 'ptr-' + label, label, x, y, c, row });
+const bin = n => n.toString(2).padStart(3, '0');
+
+function gFastSlow() {
+  const it = [0, 1, 0, 3, 12].map((v, i) => ({ id: 'n' + i, v })), fr = []; let slow = 0;
+  const snap = (f, n) => fr.push({
+    b: it.map((o, i) => B(o.id, i, 0, o.v, i === f ? 'active' : o.v === 0 ? 'dim' : i < slow ? 'good' : 'idle')),
+    p: [P('slow', slow, 0, 'p1', 0)].concat(f < it.length ? [P('fast', f, 0, 'p2', 1)] : []), n });
+  for (let f = 0; f < it.length; f++) {
+    if (it[f].v !== 0) {
+      snap(f, `fast 看到 ${it[f].v}，不是 0：把它和 slow 位置交换。`);
+      [it[slow], it[f]] = [it[f], it[slow]]; slow++;
+      snap(f, `放好了，slow 往后挪一格到下标 ${slow}。`);
+    } else snap(f, 'fast 看到 0：跳过，slow 不动。');
+  }
+  snap(99, '结束：slow 左边全是非零数，顺序没变，0 都被挤到了后面。');
+  return fr;
+}
+function gTwoPtr() {
+  const a = [1, 3, 4, 6, 9], t = 9, fr = []; let L = 0, R = 4;
+  while (L < R) {
+    const s = a[L] + a[R], hit = s === t;
+    fr.push({ b: a.map((v, i) => B('n' + i, i, 0, v, i === L || i === R ? (hit ? 'good' : 'active') : i < L || i > R ? 'dim' : 'idle')),
+      p: [P('left', L, 0, 'p1'), P('right', R, 0, 'p2')],
+      n: hit ? `${a[L]} + ${a[R]} = ${s}，找到了。` : s > t ? `${a[L]} + ${a[R]} = ${s}，比 ${t} 大：只有换小的才能变小，right 左移。` : `${a[L]} + ${a[R]} = ${s}，比 ${t} 小：只有换大的才能变大，left 右移。` });
+    if (hit) break; if (s > t) R--; else L++;
+  }
+  return fr;
+}
+function gWindow() {
+  const a = [1, 0, 1, 1, 0, 1], k = 1, fr = []; let l = 0, z = 0, best = 0;
+  const snap = (r, bad, n) => fr.push({ b: a.map((v, i) => B('n' + i, i, 0, v, i > r ? 'idle' : i < l ? 'dim' : bad ? 'bad' : 'good')),
+    p: [P('left', l, 0, 'p1', 0), P('right', r, 0, 'p2', 1)], n });
+  for (let r = 0; r < a.length; r++) {
+    if (a[r] === 0) z++;
+    const shrunk = z > k;
+    if (shrunk) {
+      snap(r, true, `right 收进 ${a[r]}：窗口里有 ${z} 个 0，超过 k = ${k}，不合法。`);
+      while (z > k) { if (a[l] === 0) z--; l++; snap(r, z > k, z > k ? 'left 右缩一格，丢掉的是 1，还是不合法。' : 'left 右缩，丢掉了一个 0，窗口重新合法。'); }
+    }
+    best = Math.max(best, r - l + 1);
+    if (!shrunk) snap(r, false, `right 收进 ${a[r]}：0 的个数 ${z}，合法。长度 ${r - l + 1}，最长 ${best}。`);
+    else fr[fr.length - 1].n += `长度 ${r - l + 1}，最长 ${best}。`;
+  }
+  return fr;
+}
+function gPrefix() {
+  const a = [2, 4, 1, 3], pre = [0], fr = []; a.forEach(x => pre.push(pre[pre.length - 1] + x));
+  const lab = [T('l1', -0.9, 1.3, 'nums', 'r'), T('l2', -0.9, 0, 'prefix', 'r')];
+  for (let k = 0; k <= 4; k++) fr.push({
+    b: lab.concat(a.map((v, i) => B('n' + i, i + 0.5, 1.3, v, i === k - 1 ? 'active' : 'idle')), pre.slice(0, k + 1).map((v, i) => B('p' + i, i, 0, v, i === k ? 'active' : 'idle'))),
+    n: k === 0 ? 'prefix 开头先补一个 0，代表「前 0 个数的和」。' : `prefix[${k}] = prefix[${k - 1}] + ${a[k - 1]} = ${pre[k]}，也就是前 ${k} 个数的和。` });
+  fr.push({ b: lab.concat(a.map((v, i) => B('n' + i, i + 0.5, 1.3, v, i === 1 || i === 2 ? 'good' : 'dim')), pre.map((v, i) => B('p' + i, i, 0, v, i === 3 || i === 1 ? 'active' : 'dim'))),
+    n: '下标 1..2 的和 = prefix[3] − prefix[1] = 7 − 2 = 5，正好是 4 + 1。' });
+  return fr;
+}
+function gHash() {
+  const a = [2, 7, 11, 15], lab = [T('l1', -0.9, 1.4, 'nums', 'r'), T('l2', -0.9, -0.2, '哈希表', 'r')];
+  const row = (st) => a.map((v, i) => B('n' + i, i, 1.4, v, st[i] || 'idle'));
+  return [
+    { b: lab.concat(row({ 0: 'active' })), n: '看到 2：需要 9 − 2 = 7，哈希表里还没有。' },
+    { b: lab.concat(row({ 0: 'dim' }), [B('h0', 0, -0.2, '2→0', 'idle')]), n: '把 2 和它的下标 0 记进哈希表。' },
+    { b: lab.concat(row({ 0: 'dim', 1: 'active' }), [B('h0', 0, -0.2, '2→0', 'active')]), n: '看到 7：需要 9 − 7 = 2，去哈希表里查。' },
+    { b: lab.concat(row({ 0: 'good', 1: 'good' }), [B('h0', 0, -0.2, '2→0', 'good')]), n: '表里有 2，下标是 0：答案 [0, 1]。' },
+  ];
+}
+function gStack() {
+  const s = 'ab*c*d', st = [], fr = [], lab = [T('l1', -0.9, 1.6, '输入', 'r'), T('l2', -0.9, 0, '栈', 'r')];
+  [...s].forEach((ch, i) => {
+    let n;
+    if (ch === '*') { const x = st.pop(); n = `读到 *：弹出栈顶的 ${x.ch}。`; } else { st.push({ id: 'k' + i, ch }); n = `读到 ${ch}：压进栈。`; }
+    fr.push({ b: lab.concat([...s].map((c, j) => B('n' + j, j, 1.6, c, j === i ? 'active' : j < i ? 'dim' : 'idle')), st.map((o, j) => B(o.id, j, 0, o.ch, j === st.length - 1 && ch !== '*' ? 'active' : 'idle'))), n });
+  });
+  fr.push({ b: lab.concat([...s].map((c, j) => B('n' + j, j, 1.6, c, 'dim')), st.map((o, j) => B(o.id, j, 0, o.ch, 'good'))), n: '读完了，栈里剩下 a、d：答案是 "ad"。' });
+  return fr;
+}
+function gMono() {
+  const t = [73, 71, 69, 72, 76], ans = t.map(() => 0), set = {}, st = [], fr = [];
+  const lab = [T('l1', -0.9, 2.5, '温度', 'r'), T('l2', -0.9, 1.3, '答案', 'r'), T('l3', -0.9, -0.1, '栈', 'r')];
+  const snap = (i, n) => fr.push({ b: lab.concat(t.map((v, j) => B('n' + j, j, 2.5, v, j === i ? 'active' : 'idle')), ans.map((v, j) => B('a' + j, j, 1.3, v, set[j] ? 'good' : 'dim')), st.map((j, k) => B('s' + j, k, -0.1, t[j], 'idle'))), n });
+  for (let i = 0; i < t.length; i++) {
+    while (st.length && t[st[st.length - 1]] < t[i]) { const j = st.pop(); ans[j] = i - j; set[j] = 1; snap(i, `${t[i]} 比栈顶的 ${t[j]} 大：弹出 ${t[j]}，它等了 ${i - j} 天。`); }
+    st.push(i); snap(i, `${t[i]} 入栈，栈里保持从大到小。`);
+  }
+  snap(-1, '结束：还留在栈里的 76 后面没有更高的温度，答案保持 0。');
+  return fr;
+}
+function gBinary() {
+  const a = [1, 3, 5, 7, 9, 11], t = 7, fr = []; let lo = 0, hi = 5;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1, hit = a[m] === t;
+    fr.push({ b: a.map((v, i) => B('n' + i, i, 0, v, i < lo || i > hi ? 'dim' : i === m ? (hit ? 'good' : 'active') : 'idle')),
+      p: [P('lo', lo, 0, 'p1', 0), P('hi', hi, 0, 'p2', 1), P('mid', m, 0, 'accent', 2)],
+      n: hit ? `mid 指向 ${a[m]}，就是目标。` : a[m] < t ? `mid 指向 ${a[m]}，比 ${t} 小：答案在右半，扔掉左半（连 mid 一起）。` : `mid 指向 ${a[m]}，比 ${t} 大：答案在左半，扔掉右半（连 mid 一起）。` });
+    if (hit) break; if (a[m] < t) lo = m + 1; else hi = m - 1;
+  }
+  return fr;
+}
+function gHeap() {
+  const a = [3, 2, 1, 5, 6, 4], k = 2, fr = []; let h = [];
+  const lab = [T('l1', -0.9, 1.6, 'nums', 'r'), T('l2', -0.9, 0, '最小堆', 'r')];
+  const snap = (i, badId, n, done) => fr.push({ b: lab.concat(a.map((v, j) => B('n' + j, j, 1.6, v, j === i ? 'active' : j < i || i < 0 ? 'dim' : 'idle')), h.map((o, j) => B(o.id, j, 0, o.v, o.id === badId ? 'bad' : done && j === 0 ? 'good' : 'idle'))), n });
+  a.forEach((v, i) => {
+    h.push({ id: 'h' + i, v }); h.sort((x, y) => x.v - y.v);
+    if (h.length > k) { snap(i, h[0].id, `放入 ${v}：堆里超过 ${k} 个了，最小的 ${h[0].v} 要被弹出。`); const out = h.shift(); snap(i, null, `弹出 ${out.v}。堆里始终是目前最大的 ${k} 个数。`); }
+    else snap(i, null, `放入 ${v}，堆顶永远是最小的那个。`);
+  });
+  snap(-1, null, `堆顶 ${h[0].v} 就是第 ${k} 大的数。`, true);
+  return fr;
+}
+function gDfs() {
+  const pos = { 3: [2.6, 2.8], 9: [1.3, 1.4], 20: [3.9, 1.4], 15: [3.1, 0], 7: [4.7, 0] }, kids = { 3: [9, 20], 20: [15, 7] };
+  const st = {}, dep = {}, fr = [], l = [['3', '9'], ['3', '20'], ['20', '15'], ['20', '7']];
+  const snap = n => fr.push({ b: Object.keys(pos).map(v => B(v, pos[v][0], pos[v][1], v, st[v] || 'idle')).concat(Object.keys(dep).map(v => T('d' + v, pos[v][0], pos[v][1] - 0.68, '深度 ' + dep[v]))), l, n });
+  const go = v => {
+    st[v] = 'active'; snap(kids[v] ? `来到 ${v}：先去问左右孩子要答案。` : `来到 ${v}：叶子节点，没有孩子。`);
+    const ds = (kids[v] || []).map(go); dep[v] = 1 + Math.max(0, ...ds); st[v] = 'good';
+    snap(ds.length ? `${v} 拿到孩子的答案 ${ds.join(' 和 ')}：自己的深度 = 1 + max = ${dep[v]}，交给父节点。` : `${v} 的深度是 1，交给父节点。`);
+    return dep[v];
+  };
+  go(3); fr[fr.length - 1].n = '根节点拿到 1 和 2：整棵树的深度 = 1 + 2 = 3。';
+  return fr;
+}
+function gBfs() {
+  const g = ['S.#', '...', '#.E'], dist = {}, fr = []; let front = [[0, 0]]; dist['0,0'] = 0;
+  const snap = (d, n) => fr.push({ b: g.flatMap((row, r) => [...row].map((ch, c) => { const k = r + ',' + c, v = dist[k];
+    return B('c' + k, c, -r, ch === '#' ? '#' : v !== undefined ? v : ch === '.' ? '' : ch, ch === '#' ? 'wall' : v === undefined ? 'idle' : v === d ? 'active' : 'good'); })), n });
+  snap(0, '第 0 圈：起点 S，距离 0。');
+  for (let d = 1; front.length; d++) {
+    const nx = [];
+    for (const [r, c] of front) for (const [dr, dc] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+      const R = r + dr, C = c + dc, k = R + ',' + C;
+      if (R < 0 || C < 0 || R > 2 || C > 2 || g[R][C] === '#' || dist[k] !== undefined) continue;
+      dist[k] = d; nx.push([R, C]);
+    }
+    if (!nx.length) break; front = nx;
+    snap(d, dist['2,2'] === d ? `第 ${d} 圈碰到了终点：最短 ${d} 步。` : `第 ${d} 圈：从上一圈往外扩一步，新到的格子距离都是 ${d}。`);
+    if (dist['2,2'] !== undefined) break;
+  }
+  return fr;
+}
+function gBack() {
+  const path = [], res = [], fr = [];
+  const lab = [T('l1', -0.9, 1.8, '候选', 'r'), T('l2', -0.9, 0.4, '路径', 'r'), T('l3', -0.9, -0.9, '结果', 'r')];
+  const snap = (start, n) => fr.push({ b: lab.concat([1, 2, 3].map(v => B('c' + v, v - 1, 1.8, v, path.includes(v) ? 'active' : v < start ? 'dim' : 'idle')), path.map((v, i) => B('p' + v, i, 0.4, v, 'active')), res.map((r, i) => T('r' + i, i * 1.5 + 0.2, -0.9, r))), n });
+  const rec = start => {
+    for (let v = start; v <= 3; v++) {
+      path.push(v);
+      if (path.length === 2) { res.push('[' + path.join(',') + ']'); snap(v + 1, `选 ${v}，凑满 2 个：记录 [${path.join(', ')}]。`); }
+      else { snap(v + 1, v === 3 ? '选 3：后面没有数可选了，这条路走不通。' : `选 ${v}，往下走，只能再选比它大的数。`); rec(v + 1); }
+      path.pop(); snap(v + 1, `撤销 ${v}，回到上一步，换下一个选择。`);
+    }
+  };
+  rec(1); fr[fr.length - 1].n = '所有选择都试完了：一共 3 个组合。';
+  return fr;
+}
+function gDp() {
+  const a = [2, 7, 9, 3, 1], dp = [], fr = [], lab = [T('l1', -0.9, 1.4, 'nums', 'r'), T('l2', -0.9, 0, 'dp', 'r')];
+  a.forEach((v, i) => {
+    dp[i] = i === 0 ? v : i === 1 ? Math.max(a[0], a[1]) : Math.max(dp[i - 1], dp[i - 2] + v);
+    fr.push({ b: lab.concat(a.map((x, j) => B('n' + j, j, 1.4, x, j === i ? 'active' : 'idle')), dp.map((x, j) => B('d' + j, j, 0, x, j === i ? 'active' : j >= i - 2 ? 'good' : 'idle'))),
+      n: i === 0 ? 'dp[0] = 2：只有一家，抢它。' : i === 1 ? 'dp[1] = max(2, 7) = 7：两家相邻，只能抢大的。' : `dp[${i}] = max(不抢这家 ${dp[i - 1]}，抢这家 ${dp[i - 2]} + ${v}) = ${dp[i]}。` });
+  });
+  fr.push({ b: lab.concat(a.map((x, j) => B('n' + j, j, 1.4, x, 'idle')), dp.map((x, j) => B('d' + j, j, 0, x, j === 4 ? 'good' : 'idle'))), n: '最后一格就是答案：最多抢到 12。每一格只用到前面两格，不重复算。' });
+  return fr;
+}
+function gGreedy() {
+  const iv = [[1, 2], [2, 3], [1, 3], [3, 4]], S = 1.6, st = [], fr = []; let end = -Infinity, rm = 0;
+  const ticks = [1, 2, 3, 4].map(v => T('t' + v, v * S, -2.5, v));
+  const snap = n => fr.push({ b: ticks.concat(iv.map(([a, b], i) => B('i' + i, (a + b) / 2 * S, 1.2 - i * 0.95, `[${a},${b}]`, st[i] || 'idle', (b - a) * S - 0.12))), n });
+  snap('先按结束时间从早到晚排序，再从上往下依次看。');
+  iv.forEach(([a, b], i) => {
+    if (a >= end) { st[i] = 'good'; snap(`[${a},${b}]：开头 ${a} 不早于当前结尾${end === -Infinity ? '（还没有）' : ' ' + end}，留下，结尾变成 ${b}。`); end = b; }
+    else { st[i] = 'bad'; rm++; snap(`[${a},${b}]：开头 ${a} 早于当前结尾 ${end}，重叠了，删掉。`); }
+  });
+  fr[fr.length - 1].n += ` 一共删掉 ${rm} 个。`;
+  return fr;
+}
+function gTrie() {
+  const pos = { '': [0, 3.9], c: [-1.3, 2.6], ca: [-1.3, 1.3], car: [-2, 0], cat: [-0.6, 0], d: [1.6, 2.6], do: [1.6, 1.3], dog: [1.6, 0] };
+  const l = Object.keys(pos).filter(k => k).map(k => ['t' + k.slice(0, -1), 't' + k]), ex = new Set(['']), ends = new Set(), fr = [];
+  const snap = (act, n) => fr.push({ b: [...ex].map(k => B('t' + k, pos[k][0], pos[k][1], k ? k.slice(-1) : '根', act.includes(k) ? 'active' : ends.has(k) ? 'good' : 'idle')), l, n });
+  for (const w of ['car', 'cat', 'dog']) for (let i = 1; i <= w.length; i++) {
+    const k = w.slice(0, i), isNew = !ex.has(k), act = [...Array(i + 1)].map((_, j) => w.slice(0, j)); ex.add(k);
+    let n = `插入 ${w}：` + (isNew ? `新建节点 ${k.slice(-1)}。` : `${k.slice(-1)} 已经有了，共同前缀走同一条路。`);
+    if (i === w.length) { n += '单词在这里结束，做个标记。'; }
+    snap(act, n); if (i === w.length) ends.add(k);
+  }
+  snap([''], '查前缀 "ca"：从根出发。'); snap(['', 'c'], '有 c，往下走。'); snap(['', 'c', 'ca'], '有 a，走到了：说明有单词以 "ca" 开头。');
+  return fr;
+}
+function gXor() {
+  const a = [4, 1, 2, 1, 2], fr = [], lab = [T('l1', -0.9, 1.6, 'nums', 'r'), T('l2', -0.9, 0, '结果', 'r')]; let acc = 0;
+  const snap = (i, n, done) => fr.push({ b: lab.concat(a.map((v, j) => B('n' + j, j, 1.6, v, j === i ? 'active' : j < i || done ? 'dim' : 'idle')), [...bin(acc)].map((b, j) => B('b' + j, j, 0, b, b === '1' ? (done ? 'good' : 'active') : 'dim')), [T('dec', 3.5, 0, '= ' + acc)]), n });
+  snap(-1, '结果从 0 开始，二进制 000。');
+  a.forEach((v, i) => { const p = acc; acc ^= v; snap(i, `异或 ${v}：${bin(p)} ^ ${bin(v)} = ${bin(acc)}。相同的位变 0，不同的位变 1。`); });
+  snap(-1, '两个 1、两个 2 各自抵消成 0，剩下的 4 就是落单的那个。', true);
+  return fr;
+}
+
+const ALGOS = [
+  { name: '快慢指针', prob: '283 Move Zeroes · nums = [0, 1, 0, 3, 12]', gen: gFastSlow,
+    one: 'fast 负责一个个检查元素，slow 永远指着下一个好元素该放的位置；fast 找到一个好元素，就把它放到 slow 那里，然后 slow 往后挪一格。',
+    sig: ['in-place', 'maintain relative order', 'move / remove elements'], trap: 'slow 只在放了东西之后才前进；fast 每轮都前进。',
+    code: 'slow = 0\nfor fast in range(len(nums)):\n    if nums[fast] != 0:\n        nums[slow], nums[fast] = nums[fast], nums[slow]\n        slow += 1' },
+  { name: '左右对撞指针', prob: '有序数组里找两个数，和为 9', gen: gTwoPtr,
+    one: 'left 在最左、right 在最右，每次根据当前结果判断哪一边不可能更好，就把那一边往里收一格，直到两者相遇。',
+    sig: ['sorted array', 'pair / two numbers', 'palindrome', 'container'], trap: '循环条件是 left < right，两个指针不能指向同一个元素。',
+    code: 'l, r = 0, len(a) - 1\nwhile l < r:\n    s = a[l] + a[r]\n    if s == target:\n        return [l, r]\n    if s > target:\n        r -= 1\n    else:\n        l += 1' },
+  { name: '滑动窗口', prob: '1004 Max Consecutive Ones III · k = 1', gen: gWindow,
+    one: 'right 不停往右扩，把新元素收进窗口；窗口一旦不合法，left 就往右缩，直到重新合法；每次合法时记一下答案。',
+    sig: ['contiguous subarray / substring', 'longest / shortest', 'at most k'], trap: '窗口长度是 right − left + 1；缩的时候减掉的是离开窗口的左端元素。',
+    code: 'left = zeros = best = 0\nfor right in range(len(nums)):\n    if nums[right] == 0:\n        zeros += 1\n    while zeros > k:\n        if nums[left] == 0:\n            zeros -= 1\n        left += 1\n    best = max(best, right - left + 1)' },
+  { name: '前缀和', prob: 'nums = [2, 4, 1, 3]，求下标 1..2 的和', gen: gPrefix,
+    one: '先算好从开头到每个位置的累加和，之后任意一段的和就是两个累加和相减。',
+    sig: ['range sum', 'subarray sum equals k', '多次查询'], trap: 'prefix 比 nums 多一格，开头补 0；i..j 的和是 prefix[j+1] − prefix[i]。',
+    code: 'prefix = [0]\nfor x in nums:\n    prefix.append(prefix[-1] + x)\n\n# 下标 i..j 的和\ntotal = prefix[j + 1] - prefix[i]' },
+  { name: '哈希表', prob: '1 Two Sum · target = 9', gen: gHash,
+    one: '一边走一边把看过的东西记下来，之后每遇到一个新元素，直接查「我要的那个以前出现过吗」。',
+    sig: ['exists / seen before', 'count', 'find a pair', 'O(n)'], trap: '先查再存，否则会把自己和自己配成一对。',
+    code: 'seen = {}\nfor i, x in enumerate(nums):\n    if target - x in seen:\n        return [seen[target - x], i]\n    seen[x] = i' },
+  { name: '栈', prob: '2390 Removing Stars · s = "ab*c*d"', gen: gStack,
+    one: '新来的先压进去，遇到能和栈顶配对或相消的就弹出来；最近进来的永远最先被处理。',
+    sig: ['matching parentheses', 'nested', 'remove the closest'], trap: '弹出前先确认栈不为空。',
+    code: "stack = []\nfor ch in s:\n    if ch == '*':\n        stack.pop()\n    else:\n        stack.append(ch)\nreturn ''.join(stack)" },
+  { name: '单调栈', prob: '739 Daily Temperatures', gen: gMono,
+    one: '栈里保持从大到小，新元素进来时把所有比它小的弹掉，被弹掉的那些就找到了「右边第一个比自己大的」。',
+    sig: ['next greater', 'next warmer', 'how many days until'], trap: '栈里存下标而不是值，这样才能算出隔了几天。',
+    code: 'ans = [0] * len(t)\nstack = []            # 存下标\nfor i, x in enumerate(t):\n    while stack and t[stack[-1]] < x:\n        j = stack.pop()\n        ans[j] = i - j\n    stack.append(i)' },
+  { name: '二分', prob: '在 [1, 3, 5, 7, 9, 11] 里找 7', gen: gBinary,
+    one: '每次看中间那个，判断答案在左半还是右半，直接扔掉不可能的那一半。',
+    sig: ['sorted', 'O(log n)', 'minimum value that satisfies…'], trap: '扔掉一半时带不带 mid，要和循环条件（lo <= hi 还是 lo < hi）配套。',
+    code: 'lo, hi = 0, len(a) - 1\nwhile lo <= hi:\n    mid = (lo + hi) // 2\n    if a[mid] == target:\n        return mid\n    if a[mid] < target:\n        lo = mid + 1\n    else:\n        hi = mid - 1\nreturn -1' },
+  { name: '堆', prob: '215 Kth Largest · k = 2', gen: gHeap,
+    one: '一个自动排好的容器，往里丢什么都行，但每次只能拿到当前最小（或最大）的那个。',
+    sig: ['k-th largest', 'top k', 'repeatedly take the smallest'], trap: '求第 k 大用大小为 k 的最小堆，不是最大堆。',
+    code: 'import heapq\nheap = []\nfor x in nums:\n    heapq.heappush(heap, x)\n    if len(heap) > k:\n        heapq.heappop(heap)\nreturn heap[0]' },
+  { name: 'DFS（树）', prob: '104 Maximum Depth of Binary Tree', gen: gDfs,
+    one: '先问左右孩子要答案，再用它们的答案加上自己，算出自己的答案交给父节点。',
+    sig: ['tree', 'depth / path / subtree', 'ancestor'], trap: '空节点要先返回（这里返回 0），否则递归停不下来。',
+    code: 'def depth(node):\n    if not node:\n        return 0\n    return 1 + max(depth(node.left),\n                   depth(node.right))' },
+  { name: 'BFS', prob: '网格里从 S 到 E 的最少步数', gen: gBfs,
+    one: '从起点开始一圈一圈往外扩，第几圈碰到目标，最短距离就是几。',
+    sig: ['shortest path', 'minimum steps', 'level by level'], trap: '入队的时候就标记已访问，不要等出队再标，否则同一格会进队多次。',
+    code: 'from collections import deque\nq = deque([(sr, sc, 0)])\nseen = {(sr, sc)}\nwhile q:\n    r, c, d = q.popleft()\n    if (r, c) == end:\n        return d\n    for nr, nc in neighbors(r, c):\n        if (nr, nc) not in seen:\n            seen.add((nr, nc))\n            q.append((nr, nc, d + 1))' },
+  { name: '回溯', prob: '从 [1, 2, 3] 里选 2 个数的所有组合', gen: gBack,
+    one: '做一个选择，往下走；走完或走不通就撤销这个选择，换下一个选择再试。',
+    sig: ['all combinations', 'permutations', 'subsets', 'generate all'], trap: '记录结果时要拷贝路径（path[:]），不然后面撤销会把结果也改掉。',
+    code: 'def backtrack(start, path):\n    if len(path) == k:\n        res.append(path[:])\n        return\n    for x in range(start, n + 1):\n        path.append(x)          # 选\n        backtrack(x + 1, path)\n        path.pop()              # 撤销' },
+  { name: '动态规划', prob: '198 House Robber · nums = [2, 7, 9, 3, 1]', gen: gDp,
+    one: '把大问题拆成小问题，小问题的答案存进表里，大问题的答案由前面几格算出来，不重复算。',
+    sig: ['number of ways', 'max / min', '不能选相邻的', '当前选择影响后面'], trap: '先想清楚 dp[i] 的含义和前两格的初始值，再写循环。',
+    code: 'dp = [0] * len(nums)\ndp[0] = nums[0]\ndp[1] = max(nums[0], nums[1])\nfor i in range(2, len(nums)):\n    dp[i] = max(dp[i - 1], dp[i - 2] + nums[i])\nreturn dp[-1]' },
+  { name: '贪心（区间）', prob: '435 Non-overlapping Intervals', gen: gGreedy,
+    one: '按结束时间排序，每次挑最早结束的那个，因为它给后面留的空间最多。',
+    sig: ['intervals', 'overlapping', 'minimum number to remove'], trap: '按结束时间排序，不是开始时间；首尾相接（开头 == 结尾）不算重叠。',
+    code: "intervals.sort(key=lambda x: x[1])\nend, removed = float('-inf'), 0\nfor s, e in intervals:\n    if s >= end:\n        end = e\n    else:\n        removed += 1\nreturn removed" },
+  { name: 'Trie', prob: '208 Implement Trie · 插入 car、cat、dog', gen: gTrie,
+    one: '把单词按字母一层层挂成一棵树，共同前缀走同一条路，查前缀就是顺着路走下去。',
+    sig: ['prefix', 'autocomplete', 'dictionary of words'], trap: '走得到节点只说明前缀存在；要判断完整单词还得看结束标记。',
+    code: 'node = root\nfor ch in word:\n    node = node.children.setdefault(ch, TrieNode())\nnode.is_end = True' },
+  { name: '位运算（异或）', prob: '136 Single Number · nums = [4, 1, 2, 1, 2]', gen: gXor,
+    one: '相同的数异或会抵消成 0，所以把所有数异或一遍，成对的全消掉，剩下的就是落单的那个。',
+    sig: ['appears twice except one', 'O(1) extra space'], trap: '只有「其余都恰好出现两次」才成立；出现三次的题要换方法。',
+    code: 'ans = 0\nfor x in nums:\n    ans ^= x\nreturn ans' },
+];
+ALGOS.forEach(a => { a.frames = a.gen(); });
+
+/* ---------- three.js 舞台 ---------- */
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BOX = 0.86, FONT = '"Space Grotesk", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+let C = {};
+function readTokens() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['fg', 'muted', 'accent', 'good', 'bad', 'p1', 'p2', 'box', 'box-dim', 'edge', 'on-fill']) C[k] = cs.getPropertyValue('--' + k).trim();
+}
+const fillOf = s => ({ idle: C.box, active: C.accent, good: C.good, bad: C.bad, dim: C['box-dim'], wall: C.fg })[s] || C.box;
+const inkOf = s => s === 'idle' ? C.fg : s === 'dim' ? C.muted : C['on-fill'];
+
+let stage = null;
+function makeStage() {
+  const canvas = $('cv'), host = $('stage');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-4, 4, 3, -3, 0.1, 100);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(2, 5, 6); scene.add(sun);
+  const boxGeo = new THREE.BoxGeometry(BOX, BOX, 0.5), edgeGeo = new THREE.EdgesGeometry(boxGeo);
+  const planeGeo = new THREE.PlaneGeometry(1, 1), coneGeo = new THREE.ConeGeometry(0.15, 0.3, 20);
+  const lines = new THREE.Group(); scene.add(lines);
+  const objs = new Map(); let center = [0, 0], bounds = [4, 3], mx = 0, my = 0, tmx = 0, tmy = 0;
+
+  function label(o, text, color, h, maxW) {
+    const key = text + '|' + color; if (o.key === key) return; o.key = key;
+    if (o.lab.material.map) o.lab.material.map.dispose();
+    if (!text) { o.lab.visible = false; return; }
+    const c = document.createElement('canvas'), x = c.getContext('2d'), font = `700 92px ${FONT}`;
+    x.font = font; c.width = Math.ceil(Math.max(x.measureText(text).width + 28, 60)); c.height = 128;
+    x.font = font; x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width / 2, 70);
+    const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+    o.lab.material.map = tex; o.lab.material.needsUpdate = true; o.lab.visible = true;
+    let w = h * c.width / c.height; if (maxW && w > maxW) { h *= maxW / w; w = maxW; }
+    o.lab.scale.set(w, h, 1); o.w = w;
+  }
+  function create(d, kind) {
+    const g = new THREE.Group(), o = { g, kind, key: null, tc: null };
+    o.lab = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    if (kind === 'box') {
+      o.mesh = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: fillOf(d.s) }));
+      o.mesh.add(new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: C.edge })));
+      o.mesh.scale.x = (d.w || BOX) / BOX; g.add(o.mesh); o.lab.position.z = 0.27;
+    } else if (kind === 'ptr') {
+      o.mesh = new THREE.Mesh(coneGeo, new THREE.MeshLambertMaterial({ color: C[d.c] })); g.add(o.mesh); o.lab.position.y = -0.36;
+    }
+    g.add(o.lab); g.scale.setScalar(0.001); scene.add(g); return o;
+  }
+  function apply(frame, snap) {
+    const seen = new Set(), where = {};
+    for (const d of frame.b) {
+      const kind = d.s === 'text' ? 'text' : 'box'; let o = objs.get(d.id), fresh = !o;
+      if (fresh) { o = create(d, kind); objs.set(d.id, o); }
+      seen.add(d.id); o.dead = false; o.ts = 1;
+      if (kind === 'box') { o.tc = new THREE.Color(fillOf(d.s)); label(o, d.t, inkOf(d.s), 0.5, (d.w || BOX) * 0.86); o.tx = d.x; }
+      else { label(o, d.t, C.muted, 0.36); o.tx = d.al === 'r' ? d.x - (o.w || 0) / 2 + 0.3 : d.x; }
+      o.ty = d.y; where[d.id] = [d.x, d.y];
+      if (fresh || snap) o.g.position.set(o.tx, o.ty, 0);
+    }
+    for (const d of frame.p || []) {
+      let o = objs.get(d.id), fresh = !o; if (fresh) { o = create(d, 'ptr'); objs.set(d.id, o); }
+      seen.add(d.id); o.dead = false; o.ts = 1; label(o, d.label, C[d.c], 0.27);
+      o.tx = d.x; o.ty = d.y - 0.74 - d.row * 0.7; if (fresh || snap) o.g.position.set(o.tx, o.ty, 0.1);
+    }
+    for (const [id, o] of objs) if (!seen.has(id)) { o.dead = true; o.ts = 0; }
+    while (lines.children.length) { const l = lines.children.pop(); l.geometry.dispose(); l.material.dispose(); }
+    for (const [a, b] of frame.l || []) if (where[a] && where[b]) {
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(where[a][0], where[a][1], -0.3), new THREE.Vector3(where[b][0], where[b][1], -0.3)]);
+      lines.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: C.muted })));
+    }
+    if (snap) for (const o of objs.values()) { o.g.scale.setScalar(o.ts || 0.001); if (o.tc) o.mesh.material.color.copy(o.tc); }
+  }
+  function clear() {
+    for (const o of objs.values()) { scene.remove(o.g); if (o.lab.material.map) o.lab.material.map.dispose(); o.lab.material.dispose(); if (o.mesh) o.mesh.material.dispose(); }
+    objs.clear();
+  }
+  function fit(frames) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const ext = (x, y, hw, hh) => { x0 = Math.min(x0, x - hw); x1 = Math.max(x1, x + hw); y0 = Math.min(y0, y - hh); y1 = Math.max(y1, y + hh); };
+    for (const f of frames) {
+      for (const d of f.b) d.s === 'text' ? (d.al === 'r' ? ext(d.x - 0.5, d.y, 0.8, 0.25) : ext(d.x, d.y, 0.5, 0.25)) : ext(d.x, d.y, (d.w || BOX) / 2, BOX / 2);
+      for (const d of f.p || []) ext(d.x, d.y - 0.74 - d.row * 0.7 - 0.3, 0.4, 0.3);
+    }
+    center = [(x0 + x1) / 2, (y0 + y1) / 2]; bounds = [(x1 - x0) / 2 + 0.7, (y1 - y0) / 2 + 0.7]; size();
+  }
+  function size() {
+    const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
+    const asp = w / h, hh = Math.max(bounds[1], bounds[0] / asp, 2.2), hw = hh * asp;
+    cam.left = -hw; cam.right = hw; cam.top = hh; cam.bottom = -hh; cam.updateProjectionMatrix();
+  }
+  function tick() {
+    const k = reduce ? 1 : 0.16; mx += (tmx - mx) * 0.08; my += (tmy - my) * 0.08;
+    for (const [id, o] of objs) {
+      const p = o.g.position; p.x += (o.tx - p.x) * k; p.y += (o.ty - p.y) * k;
+      o.g.scale.setScalar(Math.max(0.001, o.g.scale.x + (o.ts - o.g.scale.x) * k));
+      if (o.tc) o.mesh.material.color.lerp(o.tc, k);
+      if (o.dead && o.g.scale.x < 0.03) { scene.remove(o.g); if (o.lab.material.map) o.lab.material.map.dispose(); objs.delete(id); }
+    }
+    cam.position.set(center[0] + 1.5 + mx * 1.4, center[1] + 2.3 + my * 0.9, 12); cam.lookAt(center[0], center[1], 0);
+    renderer.render(scene, cam); requestAnimationFrame(tick);
+  }
+  if (!reduce) {
+    host.addEventListener('pointermove', e => { const r = host.getBoundingClientRect(); tmx = (e.clientX - r.left) / r.width - 0.5; tmy = (e.clientY - r.top) / r.height - 0.5; });
+    host.addEventListener('pointerleave', () => { tmx = tmy = 0; });
+  }
+  new ResizeObserver(size).observe(host); size(); requestAnimationFrame(tick);
+  return { apply, clear, fit };
+}
+
+/* ---------- 界面 ---------- */
+let cur = 0, step = 0, timer = null;
+function stop() { clearInterval(timer); timer = null; $('play').textContent = '▶ 播放'; }
+function show(snap) {
+  const a = ALGOS[cur], f = a.frames[step];
+  $('note').textContent = f.n; $('count').textContent = `${step + 1} / ${a.frames.length}`;
+  $('scrub').value = step; $('prev').disabled = step === 0; $('next').disabled = step === a.frames.length - 1;
+  if (stage) stage.apply(f, snap);
+}
+function go(n) { const max = ALGOS[cur].frames.length - 1; step = Math.max(0, Math.min(max, n)); show(false); if (step === max) stop(); }
+function pick(i) {
+  stop(); cur = i; step = 0; const a = ALGOS[i];
+  [...$('picker').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+  $('name').textContent = a.name; $('prob').textContent = a.prob; $('one').textContent = a.one; $('trap').textContent = a.trap; $('code').textContent = a.code;
+  $('sig').replaceChildren(...a.sig.map(s => Object.assign(document.createElement('li'), { textContent: s })));
+  $('scrub').max = a.frames.length - 1;
+  if (stage) { stage.clear(); stage.fit(a.frames); }
+  show(true);
+  try { localStorage.setItem('algo', i); } catch (e) {}
+}
+ALGOS.forEach((a, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.id = 'chip-' + i;
+  b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>`; b.append(a.name); b.onclick = () => pick(i); $('picker').append(b);
+});
+$('prev').onclick = () => { stop(); go(step - 1); };
+$('next').onclick = () => { stop(); go(step + 1); };
+$('scrub').oninput = e => { stop(); go(+e.target.value); };
+$('play').onclick = () => {
+  if (timer) return stop();
+  if (step === ALGOS[cur].frames.length - 1) { step = 0; show(false); }
+  $('play').textContent = '❚❚ 暂停'; timer = setInterval(() => go(step + 1), 1500);
+};
+$('player').addEventListener('keydown', e => {
+  if (e.target.id === 'scrub') return;
+  if (e.key === 'ArrowRight') { stop(); go(step + 1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft') { stop(); go(step - 1); e.preventDefault(); }
+});
+
+readTokens();
+try { if (!window.THREE) throw 0; stage = makeStage(); }
+catch (e) { $('stage').innerHTML = '<div class="fallback">3D 画面没能加载（浏览器不支持 WebGL 或网络拦截了 three.js）。下面的步骤说明、口诀和模板仍然可用。</div>'; }
+let start = 0; try { start = Math.min(ALGOS.length - 1, Math.max(0, +localStorage.getItem('algo') || 0)); } catch (e) {}
+pick(start);
+const retheme = () => { readTokens(); if (stage) { stage.clear(); show(true); } };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(retheme);
+</script>
+</body>
+</html>
