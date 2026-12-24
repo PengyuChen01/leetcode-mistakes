@@ -34,6 +34,12 @@ h1 { font-family: var(--display); font-size: 1.7rem; line-height: 1.2; margin: 0
 .chip:hover { border-color: var(--accent); }
 .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
 .chip[aria-pressed="true"] b { color: var(--on-fill); opacity: .75; }
+.modes { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.modes button { font: inherit; font-family: var(--display); font-size: 14px; color: var(--muted); background: none; border: 0; padding: 7px 18px; cursor: pointer; }
+.modes button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.ops { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.ops .chip { background: var(--bg); }
+.ops .chip[aria-pressed="true"] { background: var(--accent); }
 button:focus-visible, input:focus-visible, .stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .player { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
@@ -74,13 +80,16 @@ pre { margin: 0; background: var(--surface); border: 1px solid var(--line); bord
 <div class="wrap">
   <header>
     <h1>算法速查图解</h1>
-    <p class="lede">每个算法一个小例子，一步一步看谁在动、什么时候动。选一个算法，按「下一步」或方向键。</p>
+    <p class="lede">算法和数据结构，每个配一个小例子，一步一步看谁在动、为什么是 O(1) 或 O(n)。选一个，按「下一步」或方向键。</p>
   </header>
+
+  <div class="modes" id="modes"><button type="button" aria-pressed="true">算法</button><button type="button" aria-pressed="false">数据结构</button></div>
 
   <nav class="picker" id="picker" aria-label="选择算法"></nav>
 
   <section class="player" id="player">
     <div class="head"><h2 id="name"></h2><span id="prob"></span></div>
+    <nav class="ops" id="ops" aria-label="选择操作" hidden></nav>
     <div class="stage" id="stage" tabindex="0" aria-label="算法动画舞台，左右方向键切换步骤"><canvas id="cv"></canvas></div>
     <div class="note" aria-live="polite"><span class="n" id="count"></span><p id="note"></p></div>
     <div class="ctrl">
@@ -101,9 +110,9 @@ pre { margin: 0; background: var(--surface); border: 1px solid var(--line); bord
     <div>
       <h3>一句话</h3>
       <p class="one" id="one"></p>
-      <h3>信号词</h3>
+      <h3 id="h-sig">信号词</h3>
       <ul class="sig" id="sig"></ul>
-      <h3>易错点</h3>
+      <h3 id="h-trap">易错点</h3>
       <p class="trap" id="trap"></p>
     </div>
     <div>
@@ -196,13 +205,13 @@ function gStack() {
 }
 function gMono() {
   const t = [73, 71, 69, 72, 76], ans = t.map(() => 0), set = {}, st = [], fr = [];
-  const lab = [T('l1', -0.9, 2.5, '温度', 'r'), T('l2', -0.9, 1.3, '答案', 'r'), T('l3', -0.9, -0.1, '栈', 'r')];
-  const snap = (i, n) => fr.push({ b: lab.concat(t.map((v, j) => B('n' + j, j, 2.5, v, j === i ? 'active' : 'idle')), ans.map((v, j) => B('a' + j, j, 1.3, v, set[j] ? 'good' : 'dim')), st.map((j, k) => B('s' + j, k, -0.1, t[j], 'idle'))), n });
+  const lab = [T('l0', -0.9, 3.25, '下标', 'r'), T('l1', -0.9, 2.5, '温度', 'r'), T('l2', -0.9, 1.3, '答案', 'r'), T('l3', -0.9, -0.1, '栈 下标:温度', 'r')].concat(t.map((v, j) => T('ix' + j, j, 3.25, j)));
+  const snap = (i, n) => fr.push({ b: lab.concat(t.map((v, j) => B('n' + j, j, 2.5, v, j === i ? 'active' : 'idle')), ans.map((v, j) => B('a' + j, j, 1.3, v, set[j] ? 'good' : 'dim')), st.map((j, k) => B('s' + j, k, -0.1, j + ':' + t[j], 'idle'))), n });
   for (let i = 0; i < t.length; i++) {
-    while (st.length && t[st[st.length - 1]] < t[i]) { const j = st.pop(); ans[j] = i - j; set[j] = 1; snap(i, `${t[i]} 比栈顶的 ${t[j]} 大：弹出 ${t[j]}，它等了 ${i - j} 天。`); }
-    st.push(i); snap(i, `${t[i]} 入栈，栈里保持从大到小。`);
+    while (st.length && t[st[st.length - 1]] < t[i]) { const j = st.pop(); ans[j] = i - j; set[j] = 1; snap(i, '下标 ' + i + ' 的 ' + t[i] + ' 比栈顶（下标 ' + j + '，温度 ' + t[j] + '）大：弹出，答案[' + j + '] = ' + i + ' − ' + j + ' = ' + (i - j) + ' 天。'); }
+    st.push(i); snap(i, '下标 ' + i + ' 入栈（温度 ' + t[i] + '）。栈里存的是下标，冒号后面的温度只是方便你看，保持从大到小。');
   }
-  snap(-1, '结束：还留在栈里的 76 后面没有更高的温度，答案保持 0。');
+  snap(-1, '结束：下标 4（温度 76）还留在栈里，后面没有更高的温度，答案保持 0。');
   return fr;
 }
 function gBinary() {
@@ -384,7 +393,166 @@ const ALGOS = [
     sig: ['appears twice except one', 'O(1) extra space'], trap: '只有「其余都恰好出现两次」才成立；出现三次的题要换方法。',
     code: 'ans = 0\nfor x in nums:\n    ans ^= x\nreturn ans' },
 ];
-ALGOS.forEach(a => { a.frames = a.gen(); });
+/* ---------- 数据结构：每个操作一段动画，说明为什么是这个复杂度 ---------- */
+const mk = a => a.map((v, i) => ({ id: 'n' + i, v }));
+const row = (it, st = {}, y = 0) => it.map((o, i) => B(o.id, o.x === undefined ? i : o.x, y, o.v, st[o.id] || 'idle'));
+const ixs = n => [...Array(n)].map((_, i) => T('ix' + i, i, -0.72, i));
+const ARR = [3, 8, 5, 1, 9];
+
+function dArrRead() { const it = mk(ARR); return [
+  { b: row(it).concat(ixs(5)), n: '要读 a[3]。数组在内存里是连续的一排，每格一样大。' },
+  { b: row(it, { n3: 'active' }).concat(ixs(5)), n: '位置 = 起点 + 3 × 每格大小，一步算出来，直接跳过去。数组再长也是一步：O(1)。' } ]; }
+function dArrSet() { const it = mk(ARR), f0 = { b: row(it, { n2: 'active' }).concat(ixs(5)), n: '改 a[2] = 6：先像读一样，一步算出位置。' };
+  it[2].v = 6; return [f0, { b: row(it, { n2: 'good' }).concat(ixs(5)), n: '直接覆盖成 6，其他格子不受影响：O(1)。' }]; }
+function dArrFind() { const it = mk(ARR); return it.map((o, i) => { const st = {}; it.forEach((p, j) => { if (j < i) st[p.id] = 'dim'; }); st[o.id] = o.v === 9 ? 'good' : 'active';
+  return { b: row(it, st).concat(ixs(5)), n: (i === 0 ? '找 9。数组没排序，只能从头一个个比。' : '') + '看 a[' + i + '] = ' + o.v + (o.v === 9 ? '，找到了。最坏要把 n 个都看一遍：O(n)。' : '，不是，继续。') }; }); }
+function dArrInsert() { const it = mk(ARR), fr = [{ b: row(it, { n1: 'active' }).concat(ixs(5)), n: '要在下标 1 插入 7：这个位置已经有元素了，得先腾地方。' }];
+  for (let j = 4; j >= 1; j--) { it[j].x = j + 1; fr.push({ b: row(it, { [it[j].id]: 'active' }).concat(ixs(6)), n: '从后往前，把 ' + it[j].v + ' 往右挪一格。' }); }
+  fr.push({ b: row(it).concat([B('new', 1, 0, 7, 'good')], ixs(6)), n: '空出来了，放入 7。这次挪了 4 个元素；插在最前面要挪 n 个：O(n)。' }); return fr; }
+function dArrAppend() { const it = mk(ARR); return [
+  { b: row(it).concat(ixs(6)), n: '在末尾追加 4：后面本来就留有空位。' },
+  { b: row(it).concat([B('new', 5, 0, 4, 'good')], ixs(6)), n: '直接放，不用挪任何元素：O(1)。偶尔空间满了要整体搬家（O(n)），但摊到每次追加上仍是 O(1)。' } ]; }
+function dArrDelete() { const it = mk(ARR), fr = [{ b: row(it, { n1: 'bad' }).concat(ixs(5)), n: '删除下标 1 的 8。' }];
+  it.forEach((o, i) => { o.x = i; }); const rest = it.filter(o => o.id !== 'n1');
+  fr.push({ b: row(rest).concat(ixs(5)), n: '删掉后中间留了个洞，可数组必须连续。' });
+  rest.slice(1).forEach(o => { o.x--; fr.push({ b: row(rest, { [o.id]: 'active' }).concat(ixs(4)), n: '把 ' + o.v + ' 往左挪一格。' }); });
+  fr[fr.length - 1].n += '后面 3 个都挪了；删第一个要挪 n − 1 个：O(n)。'; return fr; }
+
+const LX = 1.5, lnodes = () => [3, 8, 5, 1].map((v, i) => ({ id: 'n' + i, v, x: i * LX }));
+const chain = it => it.slice(1).map((o, i) => [it[i].id, o.id]);
+function dListFind() { const it = lnodes(), l = chain(it), fr = [{ b: row(it), l, p: [P('head', 0, 0, 'p1')], n: '找 5。链表的节点散落在内存各处，只能靠 next 指针一个个往下走。' }];
+  for (let i = 0; i < 3; i++) fr.push({ b: row(it, { [it[i].id]: i === 2 ? 'good' : 'active' }), l, p: [P('head', 0, 0, 'p1'), P('cur', i * LX, 0, 'p2', 1)],
+    n: i === 2 ? '找到 5。想到第 k 个就得走 k 步：O(n)。没法像数组那样直接算出位置。' : 'cur 看到 ' + it[i].v + '，不是，沿 next 走到下一个。' });
+  return fr; }
+function dListHead() { const it = lnodes(), l = chain(it), nw = B('new', -LX, 0, 7, 'active'); return [
+  { b: row(it), l, p: [P('head', 0, 0, 'p1')], n: '在头部插入 7。' },
+  { b: row(it).concat([nw]), l, p: [P('head', 0, 0, 'p1')], n: '新建节点 7。' },
+  { b: row(it).concat([nw]), l: l.concat([['new', 'n0']]), p: [P('head', 0, 0, 'p1')], n: '让 7 的 next 指向原来的头 3。' },
+  { b: row(it).concat([B('new', -LX, 0, 7, 'good')]), l: l.concat([['new', 'n0']]), p: [P('head', -LX, 0, 'p1')], n: 'head 改指向 7。只改了两个指针，和链表多长无关：O(1)。' } ]; }
+function dListInsert() { const it = lnodes(), l = chain(it), nw = B('new', 1.5 * LX, 1.4, 6, 'active'), p = [P('head', 0, 0, 'p1')]; return [
+  { b: row(it, { n1: 'active' }), l, p, n: '手里已经拿着节点 8，要在它后面插入 6。' },
+  { b: row(it, { n1: 'active' }).concat([nw]), l, p, n: '新建节点 6。' },
+  { b: row(it, { n1: 'active' }).concat([nw]), l: l.concat([['new', 'n2']]), p, n: '让 6 的 next 指向 5。' },
+  { b: row(it).concat([B('new', 1.5 * LX, 1.4, 6, 'good')]), l: [['n0', 'n1'], ['n1', 'new'], ['new', 'n2'], ['n2', 'n3']], p, n: '8 的 next 改指向 6。只动两个指针，不用挪任何元素：O(1)。如果只知道位置、还没拿到节点，要先走过去，那一步是 O(n)。' } ]; }
+function dListDelete() { const it = lnodes(), l = chain(it), p = [P('head', 0, 0, 'p1')]; return [
+  { b: row(it, { n1: 'active', n2: 'bad' }), l, p, n: '手里拿着前一个节点 8，要删掉它后面的 5。' },
+  { b: row(it, { n1: 'active', n2: 'bad' }), l: [['n0', 'n1'], ['n1', 'n3']], p, n: '让 8 的 next 直接跳过 5，指向 1。' },
+  { b: row(it.filter(o => o.id !== 'n2')), l: [['n0', 'n1'], ['n1', 'n3']], p, n: '5 没人指向了，被回收。只改一个指针：O(1)。按值删除要先找到它，找的那一步是 O(n)。' } ]; }
+
+const col = (vals, st = {}) => vals.map((v, i) => B('s' + i, 0, i, v, st[i] || 'idle')).concat([T('top', 1.3, vals.length - 1, '← 栈顶')]);
+function dStackPush() { return [ { b: col([3, 8, 5]), n: '栈只能在顶上放和拿。入栈 7。' }, { b: col([3, 8, 5, 7], { 3: 'good' }), n: '把 7 放到栈顶，下面的元素都不动：O(1)。' } ]; }
+function dStackPop() { return [ { b: col([3, 8, 5], { 2: 'active' }), n: '出栈：拿走栈顶的 5。' }, { b: col([3, 8]), n: '拿走就行，下面的不用动：O(1)。' } ]; }
+function dStackPeek() { return [ { b: col([3, 8, 5]), n: '看栈顶是什么。' }, { b: col([3, 8, 5], { 2: 'good' }), n: '栈顶的位置一直记着，看一眼就行，不拿走：O(1)。' } ]; }
+function dStackFind() { return [2, 1, 0].map(i => { const st = { [i]: i === 0 ? 'good' : 'active' }; for (let j = i + 1; j < 3; j++) st[j] = 'dim';
+  return { b: col([3, 8, 5], st), n: (i === 2 ? '找 3。栈只能看到栈顶，只能从上往下一个个看。' : '') + (i === 0 ? '找到 3，它在最底下，n 个都看了一遍：O(n)。' : '不是 3，继续往下。') }; }); }
+
+const qlab = (h, t) => [T('qh', h, -0.72, '队头'), T('qt', t, -0.72, '队尾')];
+function dQueueIn() { const it = mk([3, 8, 5]); return [ { b: row(it).concat(qlab(0, 2)), n: '入队 7：新来的排到队尾。' }, { b: row(it).concat([B('new', 3, 0, 7, 'good')], qlab(0, 3)), n: '放到队尾，前面的元素都不动：O(1)。' } ]; }
+function dQueueOut() { const it = mk([3, 8, 5]); it.forEach((o, i) => { o.x = i; }); return [ { b: row(it, { n0: 'active' }).concat(qlab(0, 2)), n: '出队：队头的 3 离开。' },
+  { b: row(it.slice(1)).concat(qlab(1, 2)), n: 'deque 只是把「队头」的标记往后挪一格，其他元素原地不动：O(1)。' } ]; }
+function dQueuePop0() { const it = mk([3, 8, 5]); it.forEach((o, i) => { o.x = i; }); const fr = [{ b: row(it, { n0: 'bad' }).concat(ixs(3)), n: '如果用普通 list 的 pop(0) 出队会怎样？先拿走下标 0 的 3。' }], rest = it.slice(1);
+  fr.push({ b: row(rest).concat(ixs(3)), n: 'list 必须从下标 0 开始连续存放，前面不能空着。' });
+  rest.forEach(o => { o.x--; fr.push({ b: row(rest, { [o.id]: 'active' }).concat(ixs(2)), n: '把 ' + o.v + ' 往左挪一格。' }); });
+  fr[fr.length - 1].n += '剩下的 n − 1 个全挪了一遍：O(n)。所以队列要用 collections.deque。'; return fr; }
+
+const HB = on => [0, 1, 2, 3, 4].map(i => B('bk' + i, i, 0, i, on === i ? 'active' : 'dim')).concat([T('lb', -0.9, 0, '桶', 'r')]);
+const HE = (keys, st = {}) => { const cnt = {}; return keys.map(k => { const b = k % 5; cnt[b] = (cnt[b] || 0) + 1; return B('e' + k, b, -0.1 - cnt[b], k, st[k] || 'idle'); }); };
+function dHashPut() { return [
+  { b: HB(-1).concat(HE([17, 23, 9]), [B('e20', 2, 1.5, 20, 'active')]), n: '要存 20。先用哈希函数算桶号：20 % 5 = 0。' },
+  { b: HB(0).concat(HE([17, 23, 9]), [B('e20', 0, 1.5, 20, 'active')]), n: '桶号是算出来的，直接去 0 号桶，其他桶看都不用看。' },
+  { b: HB(0).concat(HE([17, 23, 9, 20], { 20: 'good' })), n: '放进去。算一次 + 放一次，和表里有多少数据无关：O(1)。' } ]; }
+function dHashGet() { return [
+  { b: HB(-1).concat(HE([17, 23, 9]), [B('q', 2, 1.5, '23?', 'active')]), n: '要找 23。算桶号：23 % 5 = 3。' },
+  { b: HB(3).concat(HE([17, 23, 9]), [B('q', 3, 1.5, '23?', 'active')]), n: '直接去 3 号桶，不用从头扫描。' },
+  { b: HB(3).concat(HE([17, 23, 9], { 23: 'good' }), [B('q', 3, 1.5, '23?', 'active')]), n: '桶里就是 23，找到了。算一次 + 看一个桶：O(1)。' } ]; }
+function dHashDel() { return [
+  { b: HB(-1).concat(HE([17, 23, 9]), [B('q', 2, 1.5, '9?', 'active')]), n: '要删 9。算桶号：9 % 5 = 4。' },
+  { b: HB(4).concat(HE([17, 23, 9], { 9: 'bad' }), [B('q', 4, 1.5, '9?', 'active')]), n: '直接到 4 号桶，找到 9。' },
+  { b: HB(4).concat(HE([17, 23])), n: '删掉。同样不用扫描：O(1)。' } ]; }
+function dHashWorst() { const keys = [2, 7, 12, 17], fr = [{ b: HB(2).concat(HE(keys), [B('q', 2, 1.5, '17?', 'active')]), n: '最坏情况：2、7、12、17 模 5 都等于 2，全挤在同一个桶里。找 17。' }];
+  keys.forEach((k, i) => { const st = { [k]: k === 17 ? 'good' : 'active' }; keys.slice(0, i).forEach(p => { st[p] = 'dim'; });
+    fr.push({ b: HB(2).concat(HE(keys, st), [B('q', 2, 1.5, '17?', 'active')]), n: '在桶里一个个比：' + k + (k === 17 ? '，找到了。桶里有 n 个就要比 n 次：O(n)。好的哈希函数加扩容能让这种情况很少出现。' : ' 不是。') }); });
+  return fr; }
+
+const BP = { 8: [0, 3], 3: [-1.6, 1.6], 10: [1.6, 1.6], 1: [-2.4, 0.2], 6: [-0.8, 0.2], 14: [2.4, 0.2], 4: [-1.4, -1.2] };
+const BL = [['8', '3'], ['8', '10'], ['3', '1'], ['3', '6'], ['10', '14'], ['6', '4']], BK = [8, 3, 10, 1, 6, 14];
+const bst = (keys, st = {}) => keys.map(k => B(String(k), BP[k][0], BP[k][1], k, st[k] || 'idle'));
+function dBstFind() { return [
+  { b: bst(BK, { 8: 'active' }), l: BL, n: '找 6。和根 8 比：6 更小，往左走，右边整棵子树都不用看了。' },
+  { b: bst(BK, { 3: 'active', 10: 'dim', 14: 'dim' }), l: BL, n: '和 3 比：6 更大，往右走，左边的 1 也不用看了。' },
+  { b: bst(BK, { 6: 'good', 10: 'dim', 14: 'dim', 1: 'dim' }), l: BL, n: '找到 6。每比一次扔掉一半，走的步数就是树的高度：O(log n)。' } ]; }
+function dBstInsert() { return [
+  { b: bst(BK, { 8: 'active' }), l: BL, n: '插入 4。先像查找一样往下走：4 比 8 小，往左。' },
+  { b: bst(BK, { 3: 'active', 10: 'dim', 14: 'dim' }), l: BL, n: '4 比 3 大，往右。' },
+  { b: bst(BK, { 6: 'active', 10: 'dim', 14: 'dim', 1: 'dim' }), l: BL, n: '4 比 6 小，往左。左边是空的。' },
+  { b: bst(BK.concat([4]), { 4: 'good' }), l: BL, n: '就挂在这里。走了树的高度那么多步，再挂一个节点：O(log n)。' } ]; }
+function dBstDelete() { return [
+  { b: bst(BK, { 8: 'active' }), l: BL, n: '删除 14。先找到它：14 比 8 大，往右。' },
+  { b: bst(BK, { 10: 'active', 3: 'dim', 1: 'dim', 6: 'dim' }), l: BL, n: '14 比 10 大，继续往右。' },
+  { b: bst(BK, { 14: 'bad', 3: 'dim', 1: 'dim', 6: 'dim' }), l: BL, n: '找到 14，它是叶子，直接摘掉。' },
+  { b: bst(BK.filter(k => k !== 14)), l: BL, n: '走的步数是树的高度：O(log n)。有两个孩子的节点要用后继来顶替，步数仍然不超过树高。' } ]; }
+function dBstWorst() { const b = st => [1, 2, 3, 4].map((k, i) => B('c' + k, i * 1.1, 3 - i * 1.1, k, st[k] || 'idle')), l = [['c1', 'c2'], ['c2', 'c3'], ['c3', 'c4']];
+  const fr = [{ b: b({}), l, n: '最坏情况：按 1、2、3、4 的顺序插入，每个都挂在右边，树退化成一条链。找 4。' }];
+  [1, 2, 3, 4].forEach(k => { const st = { [k]: k === 4 ? 'good' : 'active' }; for (let j = 1; j < k; j++) st[j] = 'dim';
+    fr.push({ b: b(st), l, n: k === 4 ? '找到 4。每次只能排除 1 个节点，走了 n 步：O(n)。平衡树（红黑树、AVL）就是为了避免这种情况。' : '比 ' + k + ' 大，往右。' }); });
+  return fr; }
+
+const HP = [[0, 2.8], [-1.4, 1.4], [1.4, 1.4], [-2.1, 0], [-0.7, 0], [0.7, 0]], HL = [['h0', 'h1'], ['h0', 'h2'], ['h1', 'h3'], ['h1', 'h4'], ['h2', 'h5']];
+const heap = (vals, st = {}) => vals.map((v, i) => B('h' + i, HP[i][0], HP[i][1], v, st[i] || 'idle'));
+function dHeapPeek() { return [ { b: heap([1, 3, 2, 7, 4]), l: HL, n: '最小堆的规则：每个父节点都不大于自己的孩子。' }, { b: heap([1, 3, 2, 7, 4], { 0: 'good' }), l: HL, n: '所以最小值一定在堆顶，直接看：O(1)。' } ]; }
+function dHeapPush() { return [
+  { b: heap([1, 3, 2, 7, 4, 0], { 5: 'active' }), l: HL, n: '插入 0：先放到最底层的下一个空位。' },
+  { b: heap([1, 3, 0, 7, 4, 2], { 2: 'active', 5: 'dim' }), l: HL, n: '0 比父节点 2 小，和它交换（上浮一层）。' },
+  { b: heap([0, 3, 1, 7, 4, 2], { 0: 'good' }), l: HL, n: '0 比父节点 1 还小，再交换，到顶了。每次上浮一层，最多走树的高度：O(log n)。' } ]; }
+function dHeapPop() { return [
+  { b: heap([1, 3, 2, 7, 4], { 0: 'bad' }), l: HL, n: '弹出最小值：拿走堆顶的 1。' },
+  { b: heap([4, 3, 2, 7], { 0: 'active' }), l: HL, n: '把最后一个元素 4 搬到堆顶，补上空位。' },
+  { b: heap([2, 3, 4, 7], { 2: 'active' }), l: HL, n: '4 比孩子里较小的 2 大，和 2 交换（下沉一层）。' },
+  { b: heap([2, 3, 4, 7], { 0: 'good' }), l: HL, n: '4 下面没有孩子了，停。每次下沉一层，最多走树的高度：O(log n)。' } ]; }
+function dHeapFind() { const v = [1, 3, 2, 7, 4]; return [0, 1, 2, 3].map(i => { const st = { [i]: i === 3 ? 'good' : 'active' }; for (let j = 0; j < i; j++) st[j] = 'dim';
+  return { b: heap(v, st), l: HL, n: (i === 0 ? '找 7。堆只保证父节点比孩子小，左右之间没有顺序，没法像二叉搜索树那样扔掉一半。' : '') + (i === 3 ? '找到 7。只能一个个看：O(n)。' : '看 ' + v[i] + '，不是。') }; }); }
+
+const O = (name, cx, why, gen) => ({ name, cx, why, gen });
+const DS = [
+  { name: '数组', one: '一排连续的、等大的格子，位置能直接算出来，所以按下标读写最快；但要保持连续，中间插入和删除就得挪后面所有元素。',
+    sig: ['按下标随机访问', '末尾增删', 'Python: list'],
+    code: 'a = [3, 8, 5, 1, 9]\na[3]            # 读        O(1)\na[2] = 6        # 改        O(1)\na.append(4)     # 末尾追加  O(1)\na.insert(1, 7)  # 中间插入  O(n)\na.pop(1)        # 中间删除  O(n)\n9 in a          # 查找      O(n)',
+    ops: [O('按下标读', 'O(1)', '位置是用「起点 + 下标 × 每格大小」算出来的，不需要找。', dArrRead), O('按下标改', 'O(1)', '和读一样，一步算出位置，然后直接覆盖。', dArrSet),
+      O('查找值', 'O(n)', '没有顺序可以利用，只能从头到尾一个个比，最坏比 n 次。', dArrFind), O('中间插入', 'O(n)', '数组必须连续，插入位置后面的元素都要往右挪一格。', dArrInsert),
+      O('末尾追加', 'O(1)', '末尾有空位，直接放，不用挪任何元素（扩容的成本均摊后仍是 O(1)）。', dArrAppend), O('中间删除', 'O(n)', '删掉后留下的洞要靠后面的元素往左挪来填上。', dArrDelete)] },
+  { name: '链表', one: '每个节点记着下一个节点在哪，节点不用挨在一起，所以改一两个指针就能插入删除；代价是找第 k 个只能从头一个个走。',
+    sig: ['频繁在头部或已知位置增删', '不需要按下标访问', 'LRU 缓存、合并链表'],
+    code: 'class Node:\n    def __init__(self, val, next=None):\n        self.val, self.next = val, next\n\n# 在 node 后面插入      O(1)\nnode.next = Node(6, node.next)\n# 删除 node 后面的节点  O(1)\nnode.next = node.next.next\n# 查找                  O(n)\ncur = head\nwhile cur and cur.val != target:\n    cur = cur.next',
+    ops: [O('查找', 'O(n)', '节点不连续，位置算不出来，只能顺着 next 一个个走。', dListFind), O('头部插入', 'O(1)', '只改新节点的 next 和 head 两个指针，和长度无关。', dListHead),
+      O('已知节点后插入', 'O(1)', '只改两个指针，不用挪任何元素。', dListInsert), O('已知前驱删除', 'O(1)', '只改前一个节点的 next，让它跳过被删的节点。', dListDelete)] },
+  { name: '栈', one: '只能在一头放和拿，后进先出；因为只碰栈顶一个元素，放、拿、看都是一步。',
+    sig: ['后进先出', '括号匹配、撤销', 'DFS、单调栈'],
+    code: 'stack = []\nstack.append(7)   # 入栈    O(1)\nstack[-1]         # 看栈顶  O(1)\nstack.pop()       # 出栈    O(1)',
+    ops: [O('入栈', 'O(1)', '只在栈顶放一个，下面的元素都不动。', dStackPush), O('出栈', 'O(1)', '只拿走栈顶一个，下面的元素都不动。', dStackPop),
+      O('看栈顶', 'O(1)', '栈顶的位置一直记着，直接看。', dStackPeek), O('查找', 'O(n)', '只能看到栈顶，要找别的只能从上往下一个个看。', dStackFind)] },
+  { name: '队列', one: '一头进、另一头出，先进先出；只要记住队头和队尾在哪，两头的操作都是一步。',
+    sig: ['先进先出', 'BFS、按层遍历', '滑动窗口最值（双端队列）'],
+    code: 'from collections import deque\nq = deque([3, 8, 5])\nq.append(7)     # 入队  O(1)\nq.popleft()     # 出队  O(1)\n\n# 不要用 list.pop(0) 出队，那是 O(n)',
+    ops: [O('入队', 'O(1)', '只在队尾加一个，其他元素不动。', dQueueIn), O('出队（deque）', 'O(1)', '只移动队头的标记，其他元素原地不动。', dQueueOut),
+      O('出队（list.pop(0)）', 'O(n)', 'list 必须从下标 0 开始连续存放，拿走第一个后其余 n − 1 个都要往左挪。', dQueuePop0)] },
+  { name: '哈希表', one: '用哈希函数把 key 直接算成桶的编号，存和取都是「算一下，去那个桶」，不用一个个找。',
+    sig: ['按 key 快速查找', '去重、计数', 'Python: dict / set'],
+    code: 'd = {}\nd[20] = "x"     # 增 / 改    平均 O(1)\nd[20]           # 查         平均 O(1)\n20 in d         # 是否存在   平均 O(1)\ndel d[20]       # 删         平均 O(1)\n\n# 最坏（大量冲突）是 O(n)',
+    ops: [O('插入', 'O(1)', '桶号是算出来的，直接放进去，和表里已有多少数据无关。', dHashPut), O('查找', 'O(1)', '算一次哈希，只看一个桶，其他桶完全不碰。', dHashGet),
+      O('删除', 'O(1)', '同样先算桶号，直接到那个桶里删。', dHashDel), O('最坏情况', 'O(n)', '所有 key 都撞进同一个桶时，桶里就退化成了要逐个比较的链表。', dHashWorst)] },
+  { name: '二叉搜索树', one: '左子树都比自己小，右子树都比自己大；每比较一次就能扔掉一半，所以增删查走的步数都是树的高度。',
+    sig: ['需要有序 + 动态增删', '范围查询、找前驱后继', 'Python 无内置，可用 sortedcontainers'],
+    code: 'def search(node, x):\n    while node and node.val != x:\n        node = node.left if x < node.val else node.right\n    return node\n\n# 平衡时高度是 log n：增删查 O(log n)\n# 退化成链时高度是 n：O(n)',
+    ops: [O('查找', 'O(log n)', '每比一次扔掉一半子树，走的步数等于树高；平衡时树高是 log n。', dBstFind), O('插入', 'O(log n)', '先像查找一样走到空位，再挂一个节点，步数还是树高。', dBstInsert),
+      O('删除', 'O(log n)', '先找到节点（树高步），再摘掉或用后继顶替（也不超过树高）。', dBstDelete), O('最坏情况', 'O(n)', '按顺序插入会让树退化成链，树高变成 n，每步只能排除一个节点。', dBstWorst)] },
+  { name: '堆', one: '一棵父节点永远不大于孩子的完全二叉树：最小值就在堆顶；插入和弹出只需要沿着一条路径上浮或下沉。',
+    sig: ['反复取最小 / 最大', 'Top K、第 K 大', 'Dijkstra、合并 K 个有序链表'],
+    code: 'import heapq\nh = [1, 3, 2, 7, 4]\nh[0]                  # 看最小      O(1)\nheapq.heappush(h, 0)  # 插入        O(log n)\nheapq.heappop(h)      # 弹出最小    O(log n)\n7 in h                # 查找任意值  O(n)',
+    ops: [O('看最小值', 'O(1)', '堆的规则保证最小值永远在堆顶。', dHeapPeek), O('插入', 'O(log n)', '放到末尾后只沿一条路径往上换，最多换树高次；完全二叉树的高度是 log n。', dHeapPush),
+      O('弹出最小', 'O(log n)', '把末尾元素搬到堆顶后只沿一条路径往下换，最多换树高次。', dHeapPop), O('查找任意值', 'O(n)', '左右孩子之间没有大小关系，没法排除任何一边，只能全看。', dHeapFind)] },
+];
+ALGOS.forEach(a => { a.ops = [{ frames: a.gen() }]; });
+DS.forEach(d => d.ops.forEach(o => { o.frames = o.gen(); }));
 
 /* ---------- three.js 舞台 ---------- */
 const $ = id => document.getElementById(id);
@@ -496,35 +664,53 @@ function makeStage() {
 }
 
 /* ---------- 界面 ---------- */
-let cur = 0, step = 0, timer = null;
+const SETS = [ALGOS, DS], HEAD = [['信号词', '易错点'], ['什么时候用', '为什么是这个复杂度']];
+let mode = 0, cur = 0, opi = 0, step = 0, timer = null;
+const frames = () => SETS[mode][cur].ops[opi].frames;
 function stop() { clearInterval(timer); timer = null; $('play').textContent = '▶ 播放'; }
 function show(snap) {
-  const a = ALGOS[cur], f = a.frames[step];
-  $('note').textContent = f.n; $('count').textContent = `${step + 1} / ${a.frames.length}`;
-  $('scrub').value = step; $('prev').disabled = step === 0; $('next').disabled = step === a.frames.length - 1;
+  const fr = frames(), f = fr[step];
+  $('note').textContent = f.n; $('count').textContent = (step + 1) + ' / ' + fr.length;
+  $('scrub').value = step; $('prev').disabled = step === 0; $('next').disabled = step === fr.length - 1;
   if (stage) stage.apply(f, snap);
 }
-function go(n) { const max = ALGOS[cur].frames.length - 1; step = Math.max(0, Math.min(max, n)); show(false); if (step === max) stop(); }
-function pick(i) {
-  stop(); cur = i; step = 0; const a = ALGOS[i];
-  [...$('picker').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
-  $('name').textContent = a.name; $('prob').textContent = a.prob; $('one').textContent = a.one; $('trap').textContent = a.trap; $('code').textContent = a.code;
-  $('sig').replaceChildren(...a.sig.map(s => Object.assign(document.createElement('li'), { textContent: s })));
-  $('scrub').max = a.frames.length - 1;
-  if (stage) { stage.clear(); stage.fit(a.frames); }
-  show(true);
-  try { localStorage.setItem('algo', i); } catch (e) {}
+function go(n) { const max = frames().length - 1; step = Math.max(0, Math.min(max, n)); show(false); if (step === max) stop(); }
+function chip(num, text, cx, on) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+  if (num) b.append(Object.assign(document.createElement('b'), { textContent: num }));
+  b.append(text); if (cx) b.append(Object.assign(document.createElement('b'), { textContent: cx }));
+  b.onclick = on; return b;
 }
-ALGOS.forEach((a, i) => {
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.id = 'chip-' + i;
-  b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>`; b.append(a.name); b.onclick = () => pick(i); $('picker').append(b);
-});
+function pickOp(j) {
+  stop(); opi = j; step = 0; const a = SETS[mode][cur], o = a.ops[j];
+  [...$('ops').children].forEach((b, k) => b.setAttribute('aria-pressed', k === j));
+  $('prob').textContent = mode ? o.name + ' · ' + o.cx : a.prob; $('trap').textContent = mode ? o.why : a.trap;
+  $('scrub').max = o.frames.length - 1;
+  if (stage) { stage.clear(); stage.fit(o.frames); }
+  show(true);
+}
+function pick(i) {
+  cur = i; const a = SETS[mode][i];
+  [...$('picker').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+  $('name').textContent = a.name; $('one').textContent = a.one; $('code').textContent = a.code;
+  $('sig').replaceChildren(...a.sig.map(s => Object.assign(document.createElement('li'), { textContent: s })));
+  $('ops').hidden = !mode; $('ops').replaceChildren(...(mode ? a.ops.map((o, j) => chip('', o.name, o.cx, () => pickOp(j))) : []));
+  pickOp(0);
+  try { localStorage.setItem('pos', mode + ',' + i); } catch (e) {}
+}
+function setMode(m, i) {
+  mode = m; [...$('modes').children].forEach((b, j) => b.setAttribute('aria-pressed', j === m));
+  $('h-sig').textContent = HEAD[m][0]; $('h-trap').textContent = HEAD[m][1];
+  $('picker').replaceChildren(...SETS[m].map((a, j) => chip(String(j + 1).padStart(2, '0'), a.name, '', () => pick(j))));
+  pick(i || 0);
+}
+[...$('modes').children].forEach((b, j) => { b.onclick = () => setMode(j, 0); });
 $('prev').onclick = () => { stop(); go(step - 1); };
 $('next').onclick = () => { stop(); go(step + 1); };
 $('scrub').oninput = e => { stop(); go(+e.target.value); };
 $('play').onclick = () => {
   if (timer) return stop();
-  if (step === ALGOS[cur].frames.length - 1) { step = 0; show(false); }
+  if (step === frames().length - 1) { step = 0; show(false); }
   $('play').textContent = '❚❚ 暂停'; timer = setInterval(() => go(step + 1), 1500);
 };
 $('player').addEventListener('keydown', e => {
@@ -536,8 +722,9 @@ $('player').addEventListener('keydown', e => {
 readTokens();
 try { if (!window.THREE) throw 0; stage = makeStage(); }
 catch (e) { $('stage').innerHTML = '<div class="fallback">3D 画面没能加载（浏览器不支持 WebGL 或网络拦截了 three.js）。下面的步骤说明、口诀和模板仍然可用。</div>'; }
-let start = 0; try { start = Math.min(ALGOS.length - 1, Math.max(0, +localStorage.getItem('algo') || 0)); } catch (e) {}
-pick(start);
+let pos = [0, 0]; try { pos = (localStorage.getItem('pos') || '0,0').split(',').map(Number); } catch (e) {}
+const m0 = pos[0] === 1 ? 1 : 0;
+setMode(m0, Math.min(SETS[m0].length - 1, Math.max(0, pos[1] || 0)));
 const retheme = () => { readTokens(); if (stage) { stage.clear(); show(true); } };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(retheme);
