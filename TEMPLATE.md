@@ -91,3 +91,33 @@ Time O(n), Space O(1)
 3. 说 observation 和核心规则（递推式或合法条件）。
 4. 用一个小例子走一遍。
 5. 说时间和空间复杂度。
+## 空白填空版
+
+做新题时复制到编辑器，先把 ___ 填完再写代码。
+
+```python
+'''
+Problem: ___
+
+Key words: ___
+Observation: ___
+
+Approach: ___
+  ___ = ___               (what does each variable mean?)
+  rule: ___               (how is it updated at each step?)
+  initial value: ___      (why this value?)
+
+Example: ___ -> ___
+
+Time O(___), Space O(___)
+'''
+```
+
+每一格要回答的问题：
+
+- Problem：输入是什么，返回什么。
+- Key words：题目里哪些词让我想到这个算法。
+- Observation：什么性质让这个算法成立。
+- Approach：算法名，然后是每个变量的含义、每一步怎么更新、初始值为什么是它。
+- Example：拿一个小例子写出中间结果。
+- Complexity：时间和空间。
